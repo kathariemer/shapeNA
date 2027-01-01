@@ -71,3 +71,27 @@ test_that("each pattern forms one block, also for more than 100 patterns", {
   res <- classicShapeNA(x, center = numeric(10))
   expect_length(res$naBlocks$N, nrow(unique(is.na(x))))
 })
+
+test_that("small patterns are accepted when the estimate is not degenerate", {
+  set.seed(11)
+  x <- matrix(rnorm(300 * 10), 300)
+  x[matrix(runif(3000) < 0.4, 300)] <- NA
+  x <- x[rowSums(!is.na(x)) >= 2, ]
+  expect_no_warning(expectGaussianMLE(x))
+  expect_no_warning(tylerShapeNA(x))
+})
+
+test_that("degenerate estimates give a warning", {
+  set.seed(1)
+  x <- matrix(rnorm(60 * 10), 60)
+  x[matrix(runif(60 * 10) < 0.4, 60)] <- NA
+  expect_warning(suppressMessages(classicShapeNA(x)), "nearly singular")
+  expect_warning(suppressMessages(classicShapeNA(x, center = numeric(10))),
+                 "nearly singular")
+})
+
+test_that("the check for degenerate estimates does not depend on the units", {
+  expect_no_warning(warnIfDegenerate(diag(c(1, 1e12))))
+  S <- matrix(c(1, 1 - 1e-9, 1 - 1e-9, 1), 2)
+  expect_warning(warnIfDegenerate(S), "nearly singular")
+})

@@ -84,11 +84,6 @@ naBlocks <- function(x, cleanup=TRUE, plot=FALSE) {
   # rows reordered to form blocks
   x <- x[blockInfo$order, ]
 
-  largest <- which.max(blockInfo$size)
-  if (blockInfo$size[largest] < D[largest]) {
-    # most frequent pattern has fewer observations than observed variables
-    stop('Missingness is too strong! Estimator cannot converge.')
-  }
   res <- list(data=as.matrix(x), permutation=xIdx, rowPermutation=blockInfo$order,
               N=N, D=D, P=P, patterns=patterns, kn=respPerVar/n, colNames = colNames)
   class(res) <- "naBlocks"
@@ -302,6 +297,16 @@ getMissingnessBlocks <- function(R) {
 stopInBlock <- function(e, iteration, block) {
   stop("Estimation failed in iteration ", iteration + 1, ", block ", block, ": ",
        conditionMessage(e), call. = FALSE)
+}
+
+# warn if the scatter estimate S is nearly singular, which is judged by the
+# correlation matrix, such that the units of the variables do not matter
+warnIfDegenerate <- function(S) {
+  d <- sqrt(diag(S))
+  if (rcond(S / tcrossprod(d)) < 1e-6) {
+    warning("The estimated scatter matrix is nearly singular. There may be too ",
+            "few observations for the amount of missing values.", call. = FALSE)
+  }
 }
 
 #' Print Missingness Pattern

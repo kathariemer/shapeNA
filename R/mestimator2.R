@@ -129,6 +129,8 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
     warning(paste("No convergence in", i, "steps."))
   }
 
+  warnIfDegenerate(S0)
+
   ogOrder <- order(x$permutation)
   S0 <- S0[ogOrder, ogOrder]
   mu <- mu[ogOrder]
