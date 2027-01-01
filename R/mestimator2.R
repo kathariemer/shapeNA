@@ -40,7 +40,7 @@ mestimator_mean_cov.matrix <- function(x, powerfct, normalization, maxiter=1e4, 
     n <- nrow(x)
     # squared mahalanobis distances xi
     xi <- rowSums(x * t(solve(S0, t(x))))
-    try(w <- powerfct(xi, p = p))
+    w <- powerfct(xi, p = p)
     S <- (crossprod(x, w$w*x))/n
     mu2 <-  colMeans(sweep(x, 1, w$v, "*"))
 
@@ -77,9 +77,7 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
         Sinv <- (Sinv + t(Sinv))/2
       }
       xi <- rowSums((x%*%Sinv)* x) # squared mahalanobis
-      try(
-        w <- powerfct(xi, p, varCount)
-      )
+      w <- powerfct(xi, p, varCount)
       a <- (crossprod(x, w$w*x)) # term for Sigma
       b <- sweep(x%*%Sinv, 1, w$v, FUN = "*")
       return(list(S=Sinv %*% a %*% Sinv - n * Sinv, mu=colSums(b)))
@@ -106,9 +104,7 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
     a <- covAndMeanOfSubset(
       y[rows, , drop = FALSE], S0, n=length(rows), varCount=p)
       , error = function(e) {
-        message(paste("Iteration", i))
-        message(e)
-        stop("Matrix not positive definite")
+        stopInBlock(e, i, 1)
       }
     )
     a_Sigma <- a$S
@@ -121,9 +117,7 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
       a <- covAndMeanOfSubset(
         y[rows, cols, drop = FALSE], S0[cols, cols], n=length(rows), varCount=sum(cols))
       , error = function(e) {
-        message(paste("Iteration", i, "block", j))
-        message(e)
-        stop("Matrix not positive definite")
+        stopInBlock(e, i, j)
       }
       )
       a_Sigma[cols, cols] <- a_Sigma[cols, cols] + a$S

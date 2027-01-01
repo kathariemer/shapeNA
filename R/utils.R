@@ -337,6 +337,12 @@ getMissingnessBlocks <- function(R) {
   return(list(order=rowOrder, rle = rle(pattern[rowOrder])))
 }
 
+# stop with the position in the iterations at which the error e occurred
+stopInBlock <- function(e, iteration, block) {
+  stop("Estimation failed in iteration ", iteration, ", block ", block, ": ",
+       conditionMessage(e), call. = FALSE)
+}
+
 #' Print Missingness Pattern
 #'
 #' Print the pattern of missingness in the supplied data, as a block matrix.

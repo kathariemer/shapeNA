@@ -1,0 +1,10 @@
+test_that("errors during the estimation stop the function", {
+  set.seed(10)
+  x <- matrix(rnorm(200), 100)
+  x <- cbind(x, x[, 1])
+  expect_error(classicShape(x), "singular")
+  expect_error(tylerShape(x, center = c(0, 0, 0)), "singular")
+  x[1:20, 2] <- NA
+  expect_error(classicShapeNA(x), "singular")
+  expect_error(tylerShapeNA(x, center = c(0, 0, 0)), "singular")
+})

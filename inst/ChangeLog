@@ -6,6 +6,7 @@ Version 0.1.0 (in development):
   the Gaussian maximum likelihood estimate. The shape changes slightly as well.
 * Only observations equal to the center are removed, not all observations whose
   centered entries sum to zero.
+* Errors during the estimation now stop the function.
 * Add tests.
 
 Version 0.0.2:

@@ -102,31 +102,27 @@ powerShape <- function(x, alpha, center = NULL, normalization = c("det", "trace"
   powerfct <- powerFunction(alpha)
   scatterNormFct <- normalizationFunction(normalization)
 
-  try(
-    {
-    if (is.null(center)) {
-      res <- mestimator_mean_cov(x, powerfct, scatterNormFct, maxiter, eps)
-    } else {
-      xCentered <- sweep(x, 2, center)
-      zeroEntry <- rowSums(abs(xCentered)) == 0
-      if (any(zeroEntry)) {
-        xCentered <- xCentered[!zeroEntry, ]
-        z <- sum(zeroEntry)
-        if (z==1) {
-          message("Found ", z, " observation coinciding with given center.")
-        } else {
-          message("Found ", z, " observations coinciding with given center.")
-        }
+  if (is.null(center)) {
+    res <- mestimator_mean_cov(x, powerfct, scatterNormFct, maxiter, eps)
+  } else {
+    xCentered <- sweep(x, 2, center)
+    zeroEntry <- rowSums(abs(xCentered)) == 0
+    if (any(zeroEntry)) {
+      xCentered <- xCentered[!zeroEntry, ]
+      z <- sum(zeroEntry)
+      if (z==1) {
+        message("Found ", z, " observation coinciding with given center.")
+      } else {
+        message("Found ", z, " observations coinciding with given center.")
       }
-      res <- mestimator_cov(xCentered, powerfct, scatterNormFct, maxiter, eps)
-      res$mu <- center
     }
-    res$alpha <- alpha
-    res$call <- fctCall
-    if (alpha == 1) {
-      res$scale <- NA
-    }
-    return(res)
-    }
-  )
+    res <- mestimator_cov(xCentered, powerfct, scatterNormFct, maxiter, eps)
+    res$mu <- center
+  }
+  res$alpha <- alpha
+  res$call <- fctCall
+  if (alpha == 1) {
+    res$scale <- NA
+  }
+  return(res)
 }
