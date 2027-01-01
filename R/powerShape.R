@@ -48,7 +48,7 @@
 #'   will be estimated simultaneously with the shape.
 #' @param normalization A string determining how the shape matrix is standardized.
 #' The possible values are
-#' \itemize{
+#' \describe{
 #'     \item{`'det'`}{such that the returned shape estimate has determinant 1.}
 #'     \item{`'trace'`}{such that the returned shape estimate has trace \code{ncol(x)}.}
 #'     \item{`'one'`}{such that the returned shape estimate's top left entry
