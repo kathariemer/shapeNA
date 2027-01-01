@@ -85,8 +85,8 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
 
 
   S0 <- diag(p)
-  blockIdx <- x$N
-  blockPattern <- x$P
+  blockEnd <- x$N
+  blockStart <- c(1, blockEnd[-length(blockEnd)] + 1)
   mu <- numeric(p)
   while (i < maxiter && dist > tol) {
     y <- sweep(y_nonCentered, 2, mu)
@@ -97,28 +97,21 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
       message("Remove observation at center")
     }
     n <- sum(!atCenter)
+    a_Sigma <- matrix(0, p, p)
+    a_mu <- numeric(p)
     # split data into blocks of same missingness
-    rows <- 1:blockIdx[1]
-    rows <- rows[!atCenter[rows]]
-    tryCatch(
-    a <- covAndMeanOfSubset(
-      y[rows, , drop = FALSE], S0, n=length(rows), varCount=p)
-      , error = function(e) {
-        stopInBlock(e, i, 1)
-      }
-    )
-    a_Sigma <- a$S
-    a_mu <- a$mu
-    for (j in 2:length(blockIdx)) {
-      rows <- (blockIdx[j-1]+1):blockIdx[j]
+    for (j in seq_along(blockEnd)) {
+      rows <- blockStart[j]:blockEnd[j]
       rows <- rows[!atCenter[rows]]
-      cols <- asBinaryVector(blockPattern[j], p)
-      tryCatch(
-      a <- covAndMeanOfSubset(
-        y[rows, cols, drop = FALSE], S0[cols, cols], n=length(rows), varCount=sum(cols))
-      , error = function(e) {
-        stopInBlock(e, i, j)
+      if (length(rows) == 0) {
+        next
       }
+      cols <- x$patterns[j, ]
+      a <- tryCatch(
+        covAndMeanOfSubset(
+          y[rows, cols, drop = FALSE], S0[cols, cols],
+          n = length(rows), varCount = sum(cols)),
+        error = function(e) stopInBlock(e, i, j)
       )
       a_Sigma[cols, cols] <- a_Sigma[cols, cols] + a$S
       a_mu[cols] <- a_mu[cols] + a$mu

@@ -16,20 +16,25 @@ are discarded.}
 }
 \value{
 A list of class \code{naBlocks} with components:
-\item{x}{The reordered data matrix.}
+\item{data}{The reordered data matrix.}
 \item{permutation}{The permutation of the columns that was applied to reorder the columns according to the number of \code{NA}s.}
 \item{rowPermutation}{The permutation of the rows that generates the blocks.}
-\item{N}{A vector of all row indices. Each row number points to the beginning of a new missingness pattern.}
-\item{D}{A vector specifying the missingness pattern for each block.}
-\item{P}{A vector specifying the number of observed variables per block.}
-\item{kn}{A vector specifying the percentage of observed responses per variable.}
+\item{N}{A vector with the index of the last row of each block.}
+\item{D}{A vector specifying the number of observed variables per block.}
+\item{P}{A vector specifying the missingness pattern for each block, coded
+as an integer. The code is not exact for more than 53 variables, use
+\code{patterns} instead.}
+\item{patterns}{A logical matrix with one row per block, which is \code{TRUE}
+for the observed variables.}
+\item{kn}{A vector specifying the proportion of observed responses per variable.}
+\item{colNames}{The variable names in the original order.}
 }
 \description{
 Reorder a data set with \code{NA} entries to form blocks of missing values. The
 resulting data will have increasing missingness along the rows and along the
 columns. The rows are ordered such that the first block consists of complete
-observations, and the following blocks are ordered from most frequent
-missingness pattern to least frequent missingness pattern.
+observations, if there are any, and the following blocks are ordered from
+most frequent missingness pattern to least frequent missingness pattern.
 }
 \details{
 In case of ties, that is if two patterns occur with the same frequency, the block

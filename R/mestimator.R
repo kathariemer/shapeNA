@@ -67,29 +67,19 @@ mestimator_cov.naBlocks <- function(x, powerfct, normalization, maxiter, tol, ..
   }
 
   S0 <- diag(p)
-  blockIdx <- x$N
-  blockPattern <- x$P
+  blockEnd <- x$N
+  blockStart <- c(1, blockEnd[-length(blockEnd)] + 1)
   while (i < maxiter && dist > tol) {
     # split data into blocks of same missingness
-    rows <- 1:blockIdx[1]
-    tryCatch(
-    a_Sigma <- covOfSubset(
-      y[rows, , drop = FALSE], S0, n=length(rows), varCount = p)
-      , error = function(e) {
-        stopInBlock(e, i, 1)
-      }
-    )
-
-    for (j in 2:length(blockIdx)) {
-      rows <- (blockIdx[j-1]+1):blockIdx[j]
-      cols <- asBinaryVector(blockPattern[j], p)
-      tryCatch(
-      aux <- covOfSubset(
-        y[rows, cols, drop = FALSE], S0[cols, cols],
-        n = length(rows), varCount = sum(cols))
-      , error = function(e) {
-        stopInBlock(e, i, j)
-      }
+    a_Sigma <- matrix(0, p, p)
+    for (j in seq_along(blockEnd)) {
+      rows <- blockStart[j]:blockEnd[j]
+      cols <- x$patterns[j, ]
+      aux <- tryCatch(
+        covOfSubset(
+          y[rows, cols, drop = FALSE], S0[cols, cols],
+          n = length(rows), varCount = sum(cols)),
+        error = function(e) stopInBlock(e, i, j)
       )
       a_Sigma[cols, cols] <- a_Sigma[cols, cols] + aux
     }

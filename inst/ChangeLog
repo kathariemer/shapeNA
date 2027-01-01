@@ -6,7 +6,15 @@ Version 0.1.0 (in development):
   the Gaussian maximum likelihood estimate. The shape changes slightly as well.
 * Only observations equal to the center are removed, not all observations whose
   centered entries sum to zero.
-* Errors during the estimation now stop the function.
+* Incomplete data no longer need complete observations, and the complete
+  observations no longer need to be the most frequent pattern.
+* Fix failure when the data are complete after removing observations with fewer
+  than two values.
+* Fix grouping of missingness patterns for more than 52 variables and for more
+  than 100 patterns.
+* Errors during the estimation now stop the function. Variables which are never
+  observed together give an error.
+* Add component patterns to naBlocks objects.
 * Add tests.
 
 Version 0.0.2:

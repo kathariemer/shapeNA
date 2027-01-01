@@ -3,8 +3,8 @@
 #' Reorder a data set with `NA` entries to form blocks of missing values. The
 #' resulting data will have increasing missingness along the rows and along the
 #' columns. The rows are ordered such that the first block consists of complete
-#' observations, and the following blocks are ordered from most frequent
-#' missingness pattern to least frequent missingness pattern.
+#' observations, if there are any, and the following blocks are ordered from
+#' most frequent missingness pattern to least frequent missingness pattern.
 #'
 #' In case of ties, that is if two patterns occur with the same frequency, the block
 #' whose pattern occurs first will be ordered in front of the other block.
@@ -20,13 +20,18 @@
 #' @param plot A logical flag. If `TRUE`, a plot of the missingness pattern is produced.
 #'
 #' @return A list of class `naBlocks` with components:
-#'     \item{x}{The reordered data matrix.}
+#'     \item{data}{The reordered data matrix.}
 #'     \item{permutation}{The permutation of the columns that was applied to reorder the columns according to the number of `NA`s.}
 #'     \item{rowPermutation}{The permutation of the rows that generates the blocks.}
-#'     \item{N}{A vector of all row indices. Each row number points to the beginning of a new missingness pattern.}
-#'     \item{D}{A vector specifying the missingness pattern for each block.}
-#'     \item{P}{A vector specifying the number of observed variables per block.}
-#'     \item{kn}{A vector specifying the percentage of observed responses per variable.}
+#'     \item{N}{A vector with the index of the last row of each block.}
+#'     \item{D}{A vector specifying the number of observed variables per block.}
+#'     \item{P}{A vector specifying the missingness pattern for each block, coded
+#'     as an integer. The code is not exact for more than 53 variables, use
+#'     `patterns` instead.}
+#'     \item{patterns}{A logical matrix with one row per block, which is `TRUE`
+#'     for the observed variables.}
+#'     \item{kn}{A vector specifying the proportion of observed responses per variable.}
+#'     \item{colNames}{The variable names in the original order.}
 naBlocks <- function(x, cleanup=TRUE, plot=FALSE) {
   ## remove observations without responses or only 1 response ##
   if (cleanup) {
@@ -34,7 +39,7 @@ naBlocks <- function(x, cleanup=TRUE, plot=FALSE) {
     #rmIdx <- apply(hasValue, 1, function(x) sum(x) <=1)
     rmIdx <- rowSums(hasValue)<=1
     if (any(rmIdx)) {
-      x <- x[!rmIdx, ]
+      x <- x[!rmIdx, , drop = FALSE]
       message(paste("Removed", sum(rmIdx), "observations with less than 2 responses each."))
     }
   }
@@ -52,6 +57,9 @@ naBlocks <- function(x, cleanup=TRUE, plot=FALSE) {
   }
   ## reorder data to form contiguous blocks with the same pattern ##
   hasValue <- !is.na(x) # R matrix
+  if (any(crossprod(hasValue * 1) == 0)) {
+    stop("Some variables are never observed together.")
+  }
   respPerVar <- colSums(hasValue)
   xIdx <- order(respPerVar, decreasing = TRUE)
   # columns reordered from most to least observations
@@ -60,25 +68,22 @@ naBlocks <- function(x, cleanup=TRUE, plot=FALSE) {
 
   ## get indices where patterns change and the number of observations/the corresponding pattern ##
   blockInfo <- getMissingnessBlocks(hasValue)
-  rle <- blockInfo$rle
-  N <- cumsum(rle$lengths)
-  if (length(N) == 1) {
-    warning("No missing data.\n")
-    return(x)
-  }
-  D <- rowSums(hasValue[blockInfo$order[N],])
-  P <- rle$values  # save pattern info
+  N <- cumsum(blockInfo$size)
+  patterns <- hasValue[blockInfo$order[N], , drop = FALSE]
+  dimnames(patterns) <- NULL
+  D <- rowSums(patterns)
+  P <- as.vector(patterns %*% 2^((p-1):0))
 
   # rows reordered to form blocks
   x <- x[blockInfo$order, ]
 
-  if (N[1] < D[1]) {
-    # first block has fewer responses than rows
-    cat("N: ", N, "\nD: ", D, "\n")
-     stop('Missingness is too strong! Estimator cannot converge.')
+  largest <- which.max(blockInfo$size)
+  if (blockInfo$size[largest] < D[largest]) {
+    # most frequent pattern has fewer observations than observed variables
+    stop('Missingness is too strong! Estimator cannot converge.')
   }
   res <- list(data=as.matrix(x), permutation=xIdx, rowPermutation=blockInfo$order,
-              N=N, D=D, P=P, kn=respPerVar/n, colNames = colNames)
+              N=N, D=D, P=P, patterns=patterns, kn=respPerVar/n, colNames = colNames)
   class(res) <- "naBlocks"
   if (plot) {
     plot(res)
@@ -106,46 +111,7 @@ plot.naBlocks <- function(x, ...) {
   idx <- x$N
   bprop <- (idx - c(0, idx[-length(idx)]))/nrow(x$data)
   bIdx <- 1:length(idx)
-  plotAsBoolMat(x$data[idx,], round(bprop,3), ...)
-}
-
-# given a number n, return its binary representation as a vector
-#
-# @param n decimal number
-# @param d length of vector
-# @param logical whether to return a numeric or logical vector
-asBinaryVector <- function(n, d, logical = TRUE) {
-  b <- numeric(d)
-  for (i in d:1) {
-    b[i] <- n %% 2
-    n <- n %/% 2
-  }
-  if (n > 0) {
-    warning(paste("Number was larger than 2^",d,"-1. Allow for ~",floor(log2(n))+1," more digits.\n", sep=''))
-  }
-  if (logical) {
-    b <- as.logical(b)
-  }
-  return(b)
-}
-
-# Given a integer, which represents a binary pattern, return a vector, which defines the corresponding indices
-#
-# @param x integer representing a binary pattern
-# @param d maximal exponent, i.e. 2^d > x
-#
-# @return subset of 1:d, which selects the entries corresponding to coefficient 1 of binary representation of x
-binaryToIndex <- function(x, d) {
-  b <- numeric(d)
-  for (i in d:1) {
-    b[i] <- x %% 2
-    x <- x %/% 2
-  }
-  if (x > 0) {
-    warning(paste("Number was larger than 2^",d,"-1. Allow for ~",floor(log2(x))+1," more digits.\n", sep=''))
-  }
-  b <- (1:d)[b==1]
-  return(b)
+  plotAsBoolMat(x$data[idx, , drop = FALSE], round(bprop,3), ...)
 }
 
 #' Matrix Plot for Binary Matrices
@@ -299,42 +265,29 @@ colors <- c(red = "#d55e00",
             black = "#000000",
             white = "#ffffff")
 
-# runlength encoding for missingness matrix, where
-# the rows get transformed to an integer corresponding
-# to it's missingness pattern (big endian)
-# Example: c(1,1,0) <-> 4\*1 + 2\*1 + 1\*0
-# @param R reordered missingness matrix
-# @return permutation for reordering of data and runlength encoded integer pattern,
-#   i.e a missingness of (0,1,0,1) translates to 8*0 + 4*1 + 2*0 * 1*1 = 5
-
 #' Get Row Indices which Produce a Block Structure of Missingness
 #'
-#' Use a mapping of binary vectors to integers, that is
-#' \deqn{(x_1, x_2, \ldots, x_p) \mapsto \sum_{i=1}^p 2^{p-i}x_i}
-#' to handle the missingness for each record in a more compact way. Return a
-#' row order, such that the missingness forms blocks in the matrix `R` and also
-#' return a run length encoding of the integer vector, which shows for each
-#' pattern the number of consecutive rows, which have the same missingness
-#' structure.
+#' Return a row order, such that rows with the same missingness pattern form
+#' blocks. Complete rows come first, the other patterns are ordered from most to
+#' least frequent.
 #'
-#' @param R A boolean matrix.
+#' The patterns are compared as strings of 0s and 1s. Integer codes would not be
+#' exact for more than 53 variables.
+#'
+#' @param R A boolean matrix, `TRUE` for observed values.
 #'
 #' @return A list with
 #'     \item{order}{A vector, which subsets the input matrix R in such a way,
 #'     that the boolean values form blocks.}
-#'     \item{rle}{An `rle` object, whose `values` give the blocks pattern as
-#'     integers and whose `lengths` give the size of each block.}
+#'     \item{size}{The number of rows of each block.}
 #' @noRd
 getMissingnessBlocks <- function(R) {
-  p2 <- 2^((ncol(R)-1):0)
-  # encode missingness as integer
-  pattern <- rowSums(sweep(R, 2, p2, "*"))
-  # named vector with pattern named with corresponding integer and it's
-  # frequency as value
-  lev <- summary(as.factor(pattern))
-  patternF <- factor(pattern, levels = names(sort(lev, decreasing = TRUE)))
-  rowOrder <- order(patternF)
-  return(list(order=rowOrder, rle = rle(pattern[rowOrder])))
+  key <- apply(R * 1, 1, paste, collapse = "")
+  frequency <- table(key)
+  isComplete <- names(frequency) == strrep("1", ncol(R))
+  frequency <- frequency[order(!isComplete, -frequency)]
+  return(list(order = order(match(key, names(frequency))),
+              size = as.vector(frequency)))
 }
 
 # stop with the position in the iterations at which the error e occurred
@@ -366,8 +319,7 @@ stopInBlock <- function(e, iteration, block) {
 #'     print(res$naBlocks)
 print.naBlocks <- function(x, ...) {
   p <- length(x$permutation)
-  pattern <- sapply(x$P, asBinaryVector, d=p, logical=FALSE)
-  res <- matrix(c(t(pattern), D=p-x$D), nrow=length(x$N))
+  res <- cbind(x$patterns * 1, p - x$D)
   rCount <- c(x$N, 0) - c(0, x$N)
   row.names(res) <- rCount[1:length(x$N)]
   colNames <- c(paste("V", x$permutation, sep=""), " #")
