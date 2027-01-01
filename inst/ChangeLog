@@ -4,6 +4,8 @@ Version 0.1.0 (in development):
 * Correct the location estimate for incomplete data when no center is given.
   It is now equivariant under rescaling of the variables and, for alpha = 0,
   the Gaussian maximum likelihood estimate. The shape changes slightly as well.
+* Only observations equal to the center are removed, not all observations whose
+  centered entries sum to zero.
 * Add tests.
 
 Version 0.0.2:

@@ -108,7 +108,7 @@ powerShape <- function(x, alpha, center = NULL, normalization = c("det", "trace"
       res <- mestimator_mean_cov(x, powerfct, scatterNormFct, maxiter, eps)
     } else {
       xCentered <- sweep(x, 2, center)
-      zeroEntry <- rowSums(xCentered) == 0
+      zeroEntry <- rowSums(abs(xCentered)) == 0
       if (any(zeroEntry)) {
         xCentered <- xCentered[!zeroEntry, ]
         z <- sum(zeroEntry)

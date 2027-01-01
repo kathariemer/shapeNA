@@ -21,7 +21,7 @@ mestimator_mean_cov.matrix <- function(x, powerfct, normalization, maxiter=1e4, 
   x_nonCentered <- x
   centerAndKeepNonzeroObs <- function(mu) {
     x <- sweep(x_nonCentered, 2, mu)
-    zeroObservation <- rowSums(x) == 0
+    zeroObservation <- rowSums(abs(x)) == 0
     if (any(zeroObservation)) {
       x <- x[!zeroObservation,, drop=FALSE]
       message("Remove observation at center")
@@ -66,19 +66,8 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
   }
 
   y_nonCentered <- x$data
-  centerAndKeepNonzeroObs <- function(mu) {
-    x <- sweep(y_nonCentered, 2, mu)
-    zeroObservation <- rowSums(x, na.rm = TRUE) == 0
-    if (any(zeroObservation)) {
-      x <- x[!zeroObservation,, drop=FALSE]
-      message("Remove observation at center")
-    }
-    return(x)
-  }
-
   i <- 0
   dist <- 2*tol
-  n <- nrow(y_nonCentered)
   p <- ncol(y_nonCentered)
 
   # use closure: access powerfct and dimension p without supplying as argument
@@ -102,10 +91,17 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
   blockPattern <- x$P
   mu <- numeric(p)
   while (i < maxiter && dist > tol) {
-    y <- centerAndKeepNonzeroObs(mu)
-    n <- nrow(y)
+    y <- sweep(y_nonCentered, 2, mu)
+    # observations at the center are skipped within their block, since removing
+    # them from y would invalidate the block indices
+    atCenter <- rowSums(abs(y), na.rm = TRUE) == 0
+    if (any(atCenter)) {
+      message("Remove observation at center")
+    }
+    n <- sum(!atCenter)
     # split data into blocks of same missingness
     rows <- 1:blockIdx[1]
+    rows <- rows[!atCenter[rows]]
     tryCatch(
     a <- covAndMeanOfSubset(
       y[rows, , drop = FALSE], S0, n=length(rows), varCount=p)
@@ -119,6 +115,7 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
     a_mu <- a$mu
     for (j in 2:length(blockIdx)) {
       rows <- (blockIdx[j-1]+1):blockIdx[j]
+      rows <- rows[!atCenter[rows]]
       cols <- asBinaryVector(blockPattern[j], p)
       tryCatch(
       a <- covAndMeanOfSubset(
