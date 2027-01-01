@@ -1,5 +1,11 @@
 LOG of the CHANGES in the package shapeNA
 
+Version 0.1.0 (in development):
+* Correct the location estimate for incomplete data when no center is given.
+  It is now equivariant under rescaling of the variables and, for alpha = 0,
+  the Gaussian maximum likelihood estimate. The shape changes slightly as well.
+* Add tests.
+
 Version 0.0.2:
 * Update all exported functions to have their return values documented.
 

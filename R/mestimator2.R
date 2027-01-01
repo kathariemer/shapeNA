@@ -87,13 +87,12 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
       if (!isSymmetric(Sinv)) {
         Sinv <- (Sinv + t(Sinv))/2
       }
-      rootS <- matroot(Sinv)
       xi <- rowSums((x%*%Sinv)* x) # squared mahalanobis
       try(
         w <- powerfct(xi, p, varCount)
       )
       a <- (crossprod(x, w$w*x)) # term for Sigma
-      b <- sweep(x%*%rootS, 1, w$v, FUN = "*")
+      b <- sweep(x%*%Sinv, 1, w$v, FUN = "*")
       return(list(S=Sinv %*% a %*% Sinv - n * Sinv, mu=colSums(b)))
   }
 
@@ -135,7 +134,7 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
     }
     # adjust scatter estimate
     a_Sigma <- S0 %*% (a_Sigma/n) %*% S0
-    a_mu <- (a_mu %*% matroot(S0))/n
+    a_mu <- (a_mu %*% S0)/n
     dist <- max(norm(a_Sigma, "M"), max(abs(a_mu)))
     S0 <- S0 + a_Sigma
     mu <- mu + a_mu

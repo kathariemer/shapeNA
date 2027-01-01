@@ -299,15 +299,6 @@ colors <- c(red = "#d55e00",
             black = "#000000",
             white = "#ffffff")
 
-# use eigen decomposition to compute square root of matrix
-# @param Sigma symmetric, pos-definite matrix
-matroot <- function(Sigma) {
-  A <- eigen(Sigma)
-  Gamma <- A$vectors
-  D <- diag(sqrt(A$values))
-  return(tcrossprod(Gamma%*%D, Gamma))
-}
-
 # runlength encoding for missingness matrix, where
 # the rows get transformed to an integer corresponding
 # to it's missingness pattern (big endian)
