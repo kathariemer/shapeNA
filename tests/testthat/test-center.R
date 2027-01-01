@@ -31,3 +31,14 @@ test_that("an incomplete observation at the current center keeps the blocks inta
     expect_equal(shifted$S, res$S, tolerance = 1e-5)
   }
 })
+
+test_that("observations without values are not reported as equal to the center", {
+  set.seed(13)
+  x <- matrix(rnorm(300), 100)
+  x[1:20, 3] <- NA
+  expect_message(res <- tylerShapeNA(rbind(x, NA), center = c(0, 0, 0)),
+                 "Removed 1 observation with less than 2 responses")
+  expect_no_message(tylerShapeNA(rbind(x, NA), center = c(0, 0, 0)),
+                    message = "coinciding")
+  expect_equal(res$S, tylerShapeNA(x, center = c(0, 0, 0))$S)
+})

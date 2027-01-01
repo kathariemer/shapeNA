@@ -117,7 +117,9 @@ powerShapeNA <- function(x, alpha, center = NULL, normalization = c("det", "trac
     res <- mestimator_mean_cov(x, powerfct, scatterNormFct, maxiter,eps)
   } else {
     xCentered <- sweep(x, 2, center)
-    zeroEntry <- rowSums(abs(xCentered), na.rm = TRUE) == 0
+    # observations without any values are removed in naBlocks()
+    zeroEntry <- rowSums(abs(xCentered), na.rm = TRUE) == 0 &
+      rowSums(!is.na(xCentered)) > 0
     if (any(zeroEntry)) {
       xCentered <- xCentered[!zeroEntry, ]
       z <- sum(zeroEntry)

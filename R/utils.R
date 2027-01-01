@@ -40,7 +40,11 @@ naBlocks <- function(x, cleanup=TRUE, plot=FALSE) {
     rmIdx <- rowSums(hasValue)<=1
     if (any(rmIdx)) {
       x <- x[!rmIdx, , drop = FALSE]
-      message(paste("Removed", sum(rmIdx), "observations with less than 2 responses each."))
+      if (sum(rmIdx) == 1) {
+        message("Removed 1 observation with less than 2 responses.")
+      } else {
+        message("Removed ", sum(rmIdx), " observations with less than 2 responses each.")
+      }
     }
   }
   ## compute dimensions of cleaned up data ##
@@ -57,6 +61,9 @@ naBlocks <- function(x, cleanup=TRUE, plot=FALSE) {
   }
   ## reorder data to form contiguous blocks with the same pattern ##
   hasValue <- !is.na(x) # R matrix
+  if (any(colSums(hasValue) == 0)) {
+    stop("Some variables have no observed values.")
+  }
   if (any(crossprod(hasValue * 1) == 0)) {
     stop("Some variables are never observed together.")
   }
@@ -290,9 +297,10 @@ getMissingnessBlocks <- function(R) {
               size = as.vector(frequency)))
 }
 
-# stop with the position in the iterations at which the error e occurred
+# stop with the position in the iterations at which the error e occurred, where
+# iteration is the number of completed iterations
 stopInBlock <- function(e, iteration, block) {
-  stop("Estimation failed in iteration ", iteration, ", block ", block, ": ",
+  stop("Estimation failed in iteration ", iteration + 1, ", block ", block, ": ",
        conditionMessage(e), call. = FALSE)
 }
 
