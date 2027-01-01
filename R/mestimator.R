@@ -26,7 +26,7 @@ mestimator_cov.matrix <- function(x, powerfct, normalization, maxiter=1e4, tol=1
   while (i < maxiter && dist > tol) {
     # squared mahalanobis distances xi
     xi <- rowSums(x * t(solve(S0, t(x)))) # define weights
-    try(w <- powerfct(xi, p = p)$w)
+    w <- powerfct(xi, p = p)$w
     S <- (crossprod(x, w*x))/n
 
     dist <- norm(S-S0, "M")
@@ -61,41 +61,25 @@ mestimator_cov.naBlocks <- function(x, powerfct, normalization, maxiter, tol, ..
         Sinv <- (Sinv + t(Sinv))/2
       }
       xi <- rowSums((x%*%Sinv)* x)
-      try(
-        w <- powerfct(xi, p, varCount)$w
-      )
+      w <- powerfct(xi, p, varCount)$w
       a <- (crossprod(x, w*x))
       return(Sinv %*% a %*% Sinv - n * Sinv)
   }
 
   S0 <- diag(p)
-  blockIdx <- x$N
-  blockPattern <- x$P
+  blockEnd <- x$N
+  blockStart <- c(1, blockEnd[-length(blockEnd)] + 1)
   while (i < maxiter && dist > tol) {
     # split data into blocks of same missingness
-    rows <- 1:blockIdx[1]
-    tryCatch(
-    a_Sigma <- covOfSubset(
-      y[rows, , drop = FALSE], S0, n=length(rows), varCount = p)
-      , error = function(e) {
-        message(paste("Iteration", i))
-        message(e)
-        stop("Matrix not positive definite")
-      }
-    )
-
-    for (j in 2:length(blockIdx)) {
-      rows <- (blockIdx[j-1]+1):blockIdx[j]
-      cols <- asBinaryVector(blockPattern[j], p)
-      tryCatch(
-      aux <- covOfSubset(
-        y[rows, cols, drop = FALSE], S0[cols, cols],
-        n = length(rows), varCount = sum(cols))
-      , error = function(e) {
-        message(paste("Iteration", i, "block", j))
-        message(e)
-        stop("Matrix not positive definite")
-      }
+    a_Sigma <- matrix(0, p, p)
+    for (j in seq_along(blockEnd)) {
+      rows <- blockStart[j]:blockEnd[j]
+      cols <- x$patterns[j, ]
+      aux <- tryCatch(
+        covOfSubset(
+          y[rows, cols, drop = FALSE], S0[cols, cols],
+          n = length(rows), varCount = sum(cols)),
+        error = function(e) stopInBlock(e, i, j)
       )
       a_Sigma[cols, cols] <- a_Sigma[cols, cols] + aux
     }
@@ -109,6 +93,8 @@ mestimator_cov.naBlocks <- function(x, powerfct, normalization, maxiter, tol, ..
   if (i >= maxiter) {
     warning(paste("No convergence in", i, "steps."))
   }
+
+  warnIfDegenerate(S0)
 
   ogOrder <- order(x$permutation)
   S0 <- S0[ogOrder, ogOrder]

@@ -1,5 +1,25 @@
 LOG of the CHANGES in the package shapeNA
 
+Version 0.1.0 (in development):
+* Correct the location estimate for incomplete data when no center is given.
+  It is now equivariant under rescaling of the variables and, for alpha = 0,
+  the Gaussian maximum likelihood estimate. The shape changes slightly as well.
+* Only observations equal to the center are removed, not all observations whose
+  centered entries sum to zero.
+* Incomplete data no longer need complete observations, and the complete
+  observations no longer need to be the most frequent pattern.
+* Incomplete data whose most frequent pattern has fewer observations than
+  observed variables are no longer rejected. Nearly singular estimates give a
+  warning.
+* Fix failure when the data are complete after removing observations with fewer
+  than two values.
+* Fix grouping of missingness patterns for more than 52 variables and for more
+  than 100 patterns.
+* Errors during the estimation now stop the function. Variables which have no
+  observed values or are never observed together give an error.
+* Add component patterns to naBlocks objects.
+* Add tests.
+
 Version 0.0.2:
 * Update all exported functions to have their return values documented.
 

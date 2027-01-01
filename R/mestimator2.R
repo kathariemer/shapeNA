@@ -21,7 +21,7 @@ mestimator_mean_cov.matrix <- function(x, powerfct, normalization, maxiter=1e4, 
   x_nonCentered <- x
   centerAndKeepNonzeroObs <- function(mu) {
     x <- sweep(x_nonCentered, 2, mu)
-    zeroObservation <- rowSums(x) == 0
+    zeroObservation <- rowSums(abs(x)) == 0
     if (any(zeroObservation)) {
       x <- x[!zeroObservation,, drop=FALSE]
       message("Remove observation at center")
@@ -40,7 +40,7 @@ mestimator_mean_cov.matrix <- function(x, powerfct, normalization, maxiter=1e4, 
     n <- nrow(x)
     # squared mahalanobis distances xi
     xi <- rowSums(x * t(solve(S0, t(x))))
-    try(w <- powerfct(xi, p = p))
+    w <- powerfct(xi, p = p)
     S <- (crossprod(x, w$w*x))/n
     mu2 <-  colMeans(sweep(x, 1, w$v, "*"))
 
@@ -66,19 +66,8 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
   }
 
   y_nonCentered <- x$data
-  centerAndKeepNonzeroObs <- function(mu) {
-    x <- sweep(y_nonCentered, 2, mu)
-    zeroObservation <- rowSums(x, na.rm = TRUE) == 0
-    if (any(zeroObservation)) {
-      x <- x[!zeroObservation,, drop=FALSE]
-      message("Remove observation at center")
-    }
-    return(x)
-  }
-
   i <- 0
   dist <- 2*tol
-  n <- nrow(y_nonCentered)
   p <- ncol(y_nonCentered)
 
   # use closure: access powerfct and dimension p without supplying as argument
@@ -87,55 +76,49 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
       if (!isSymmetric(Sinv)) {
         Sinv <- (Sinv + t(Sinv))/2
       }
-      rootS <- matroot(Sinv)
       xi <- rowSums((x%*%Sinv)* x) # squared mahalanobis
-      try(
-        w <- powerfct(xi, p, varCount)
-      )
+      w <- powerfct(xi, p, varCount)
       a <- (crossprod(x, w$w*x)) # term for Sigma
-      b <- sweep(x%*%rootS, 1, w$v, FUN = "*")
+      b <- sweep(x%*%Sinv, 1, w$v, FUN = "*")
       return(list(S=Sinv %*% a %*% Sinv - n * Sinv, mu=colSums(b)))
   }
 
 
   S0 <- diag(p)
-  blockIdx <- x$N
-  blockPattern <- x$P
+  blockEnd <- x$N
+  blockStart <- c(1, blockEnd[-length(blockEnd)] + 1)
   mu <- numeric(p)
   while (i < maxiter && dist > tol) {
-    y <- centerAndKeepNonzeroObs(mu)
-    n <- nrow(y)
+    y <- sweep(y_nonCentered, 2, mu)
+    # observations at the center are skipped within their block, since removing
+    # them from y would invalidate the block indices
+    atCenter <- rowSums(abs(y), na.rm = TRUE) == 0
+    if (any(atCenter)) {
+      message("Remove observation at center")
+    }
+    n <- sum(!atCenter)
+    a_Sigma <- matrix(0, p, p)
+    a_mu <- numeric(p)
     # split data into blocks of same missingness
-    rows <- 1:blockIdx[1]
-    tryCatch(
-    a <- covAndMeanOfSubset(
-      y[rows, , drop = FALSE], S0, n=length(rows), varCount=p)
-      , error = function(e) {
-        message(paste("Iteration", i))
-        message(e)
-        stop("Matrix not positive definite")
+    for (j in seq_along(blockEnd)) {
+      rows <- blockStart[j]:blockEnd[j]
+      rows <- rows[!atCenter[rows]]
+      if (length(rows) == 0) {
+        next
       }
-    )
-    a_Sigma <- a$S
-    a_mu <- a$mu
-    for (j in 2:length(blockIdx)) {
-      rows <- (blockIdx[j-1]+1):blockIdx[j]
-      cols <- asBinaryVector(blockPattern[j], p)
-      tryCatch(
-      a <- covAndMeanOfSubset(
-        y[rows, cols, drop = FALSE], S0[cols, cols], n=length(rows), varCount=sum(cols))
-      , error = function(e) {
-        message(paste("Iteration", i, "block", j))
-        message(e)
-        stop("Matrix not positive definite")
-      }
+      cols <- x$patterns[j, ]
+      a <- tryCatch(
+        covAndMeanOfSubset(
+          y[rows, cols, drop = FALSE], S0[cols, cols],
+          n = length(rows), varCount = sum(cols)),
+        error = function(e) stopInBlock(e, i, j)
       )
       a_Sigma[cols, cols] <- a_Sigma[cols, cols] + a$S
       a_mu[cols] <- a_mu[cols] + a$mu
     }
     # adjust scatter estimate
     a_Sigma <- S0 %*% (a_Sigma/n) %*% S0
-    a_mu <- (a_mu %*% matroot(S0))/n
+    a_mu <- (a_mu %*% S0)/n
     dist <- max(norm(a_Sigma, "M"), max(abs(a_mu)))
     S0 <- S0 + a_Sigma
     mu <- mu + a_mu
@@ -145,6 +128,8 @@ mestimator_mean_cov.naBlocks <- function(x, powerfct, normalization, maxiter, to
   if (i >= maxiter) {
     warning(paste("No convergence in", i, "steps."))
   }
+
+  warnIfDegenerate(S0)
 
   ogOrder <- order(x$permutation)
   S0 <- S0[ogOrder, ogOrder]

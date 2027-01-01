@@ -3,9 +3,7 @@ tylerShapeNA <- function(x, center = NULL,  normalization = c("det", "trace", "o
   if (!any(is.na(x))) {
     stop("No missing values found. Use tylerShape().")
   }
-  try(
-    res <-powerShapeNA(x, 1, center, normalization, maxiter, eps)
-  )
+  res <- powerShapeNA(x, 1, center, normalization, maxiter, eps)
   res$call <- match.call()
   return(res)
 }

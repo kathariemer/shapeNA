@@ -3,9 +3,7 @@ classicShapeNA <- function(x, center = NULL,  normalization = c("det", "trace", 
   if (!any(is.na(x))) {
     stop("No missing values found. Use classicShape().")
   }
-  try(
-    res <- powerShapeNA(x, 0, center, normalization, maxiter, eps)
-  )
+  res <- powerShapeNA(x, 0, center, normalization, maxiter, eps)
   res$call <- match.call()
   return(res)
 }
